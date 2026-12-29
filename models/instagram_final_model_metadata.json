@@ -1,0 +1,32 @@
+{
+    "experiment": "Final Instagram Model",
+    "model": "XGBoost",
+    "calibration": "sigmoid",
+    "features": [
+        "follower_following_ratio",
+        "user_biography_length",
+        "user_follower_count",
+        "user_following_count",
+        "user_has_profil_pic",
+        "user_is_private",
+        "user_media_count",
+        "username_digit_count",
+        "username_length"
+    ],
+    "training_rows": 1165,
+    "class_distribution": {
+        "0": 965,
+        "1": 200
+    },
+    "threshold": {
+        "threshold": 0.43861844753935353,
+        "precision": 0.9113300492610837,
+        "recall": 0.925,
+        "f1": 0.9181141439205955,
+        "gap": 0.013669950738916303
+    },
+    "threshold_status": "PROVISIONAL",
+    "calibration_folds": 3,
+    "external_validation": false,
+    "research_acceptance": "PENDING_MANUAL_REVIEW"
+}
