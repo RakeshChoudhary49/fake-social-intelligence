@@ -11,7 +11,9 @@ import streamlit as st
 # CONFIGURATION
 # =====================================================
 
-ROOT = Path(__file__).resolve().parents[1]
+# streamlit_app.py is in the repository root
+ROOT = Path(__file__).resolve().parent
+
 MODEL_PATH = ROOT / "models" / "instagram_final_model.joblib"
 
 st.set_page_config(
@@ -36,7 +38,6 @@ FEATURES = [
 # =====================================================
 # STYLING
 # =====================================================
-
 
 st.markdown("""
 <style>
@@ -90,18 +91,40 @@ div[data-testid="stMetric"] {
 
 @st.cache_resource
 def load_model():
-    if not MODEL_PATH.exists():
-        raise FileNotFoundError("Final model file not found.")
-    return joblib.load(MODEL_PATH)
+
+    if not MODEL_PATH.is_file():
+        raise FileNotFoundError(
+            f"Model file not found at: {MODEL_PATH}"
+        )
+
+    bundle = joblib.load(MODEL_PATH)
+
+    required_keys = ["model", "threshold", "features"]
+
+    for key in required_keys:
+        if key not in bundle:
+            raise ValueError(
+                f"Model bundle is missing required key: {key}"
+            )
+
+    return bundle
 
 
 try:
     bundle = load_model()
+
     model = bundle["model"]
     threshold = float(bundle["threshold"])
     features = bundle["features"]
+
 except Exception as error:
     st.error(f"Model loading failed: {error}")
+
+    st.info(
+        "Expected model location: "
+        "models/instagram_final_model.joblib"
+    )
+
     st.stop()
 
 
@@ -119,7 +142,15 @@ def predict_accounts(data):
             errors="coerce"
         )
 
-    X = X.replace([np.inf, -np.inf], np.nan)
+    X = X.replace(
+        [np.inf, -np.inf],
+        np.nan
+    )
+
+    if X.isnull().any().any():
+        raise ValueError(
+            "Input contains missing or invalid feature values."
+        )
 
     probabilities = model.predict_proba(X)[:, 1]
 
@@ -170,6 +201,7 @@ st.sidebar.write("**Input Features:** 9")
 st.sidebar.divider()
 
 st.sidebar.subheader("Decision Configuration")
+
 st.sidebar.metric(
     "Model Threshold",
     f"{threshold:.4f}"
@@ -178,6 +210,7 @@ st.sidebar.metric(
 st.sidebar.divider()
 
 st.sidebar.subheader("Research Disclaimer")
+
 st.sidebar.caption(
     "This system provides experimental screening estimates. "
     "It cannot independently verify account identity or prove "
@@ -246,6 +279,7 @@ with manual_tab:
             )
 
         st.divider()
+
         st.markdown("### 2. Profile Information")
 
         col1, col2, col3 = st.columns(3)
@@ -273,6 +307,7 @@ with manual_tab:
             )
 
         st.divider()
+
         st.markdown("### 3. Username Information")
 
         col1, col2 = st.columns(2)
@@ -294,10 +329,12 @@ with manual_tab:
             )
 
         st.divider()
+
         st.markdown("### 4. Calculated Feature")
 
         if following == 0:
             ratio = 0.0
+
             st.info(
                 "Following count is zero. "
                 "Follower/following ratio is set to 0."
@@ -319,6 +356,7 @@ with manual_tab:
     if submitted:
 
         if username_digits > username_length:
+
             st.error(
                 "Username digit count cannot exceed username length."
             )
@@ -340,10 +378,14 @@ with manual_tab:
             try:
                 result = predict_accounts(account).iloc[0]
 
-                score = float(result["estimated_fake_score"])
+                score = float(
+                    result["estimated_fake_score"]
+                )
+
                 prediction = result["prediction_label"]
 
                 st.divider()
+
                 st.subheader("Account Screening Result")
 
                 col1, col2 = st.columns(2)
@@ -364,11 +406,14 @@ with manual_tab:
                 )
 
                 if prediction == "Potential fake":
+
                     st.warning(
                         "The model classified this account "
                         "as Potential fake."
                     )
+
                 else:
+
                     st.success(
                         "The model classified this account "
                         "as Potential genuine."
@@ -379,7 +424,9 @@ with manual_tab:
                     "not a verified account authenticity score."
                 )
 
-                result_csv = pd.DataFrame([result]).to_csv(
+                result_csv = pd.DataFrame(
+                    [result]
+                ).to_csv(
                     index=False
                 ).encode("utf-8")
 
@@ -391,7 +438,10 @@ with manual_tab:
                 )
 
             except Exception as error:
-                st.error(f"Prediction failed: {error}")
+
+                st.error(
+                    f"Prediction failed: {error}"
+                )
 
 
 # =====================================================
@@ -418,7 +468,9 @@ with bulk_tab:
         try:
             df = pd.read_csv(uploaded_file)
 
-            st.write(f"**Uploaded records:** {len(df):,}")
+            st.write(
+                f"**Uploaded records:** {len(df):,}"
+            )
 
             missing = [
                 feature for feature in features
@@ -426,13 +478,17 @@ with bulk_tab:
             ]
 
             if missing:
+
                 st.error(
                     "Missing required columns: "
                     + ", ".join(missing)
                 )
 
             elif len(df) == 0:
-                st.warning("The uploaded CSV is empty.")
+
+                st.warning(
+                    "The uploaded CSV is empty."
+                )
 
             else:
 
@@ -447,6 +503,7 @@ with bulk_tab:
                 ):
 
                     try:
+
                         with st.spinner(
                             "Analyzing all uploaded accounts..."
                         ):
@@ -482,7 +539,9 @@ with bulk_tab:
                             f"{genuine_count:,}"
                         )
 
-                        st.subheader("Prediction Distribution")
+                        st.subheader(
+                            "Prediction Distribution"
+                        )
 
                         chart = pd.DataFrame({
                             "Category": [
@@ -499,7 +558,9 @@ with bulk_tab:
                             chart.set_index("Category")
                         )
 
-                        st.subheader("Detailed Results")
+                        st.subheader(
+                            "Detailed Results"
+                        )
 
                         st.dataframe(
                             results,
@@ -519,12 +580,16 @@ with bulk_tab:
                         )
 
                     except Exception as error:
+
                         st.error(
                             f"Bulk prediction failed: {error}"
                         )
 
         except Exception as error:
-            st.error(f"Could not read uploaded CSV: {error}")
+
+            st.error(
+                f"Could not read uploaded CSV: {error}"
+            )
 
 
 # =====================================================
